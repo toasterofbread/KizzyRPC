@@ -36,7 +36,7 @@ private const val TAG = "KizzyRPC"
  * KizzyRPC is a class that implements Discord Rich Presence functionality using WebSockets.
  * @param token discord account token
  */
-class KizzyRPC(var token: String) {
+class KizzyRPC(var token: String, var loggingEnabled: Boolean = true) {
 
     private var rpc: RichPresence? = null
     private var webSocketClient: WebSocketClient? = null
@@ -93,7 +93,9 @@ class KizzyRPC(var token: String) {
      * Sends the identify payload to the Discord Gateway.
      */
     fun sendIdentify() {
-        Log.d(TAG, "sendIdentify() called")
+        if (loggingEnabled) {
+            Log.d(TAG, "sendIdentify() called")
+        }
         webSocketClient!!.send(
             Identify(
                 op = 2,
@@ -152,15 +154,21 @@ class KizzyRPC(var token: String) {
 
         override fun send(text: String?) {
             super.send(text)
-            Log.d(TAG, "Sending message: $text")
+            if (loggingEnabled) {
+                Log.d(TAG, "Sending message: $text")
+            }
         }
 
         override fun onOpen(handshakedata: ServerHandshake?) {
-            Log.d(TAG, "WebSocket opened successfully with handshake data: $handshakedata")
+            if (loggingEnabled) {
+                Log.d(TAG, "WebSocket opened successfully with handshake data: $handshakedata")
+            }
         }
 
         override fun onMessage(message: String) {
-            Log.d(TAG, "Received message: $message")
+            if (loggingEnabled) {
+                Log.d(TAG, "Received message: $message")
+            }
             val map = gson.fromJson<ArrayMap<String, Any>>(
                 message, object : TypeToken<ArrayMap<String?, Any?>?>() {}.type
             )
@@ -168,23 +176,31 @@ class KizzyRPC(var token: String) {
                 0 -> if (map["t"] as String? == "READY") {
                     sessionId = (map["d"] as Map<*, *>?)!!["session_id"].toString()
                     gatewayResume = (map["d"] as Map<*, *>?)!!["resume_gateway_url"].toString()
-                    Log.d(TAG, "Gateway URL updated to: $gatewayResume")
-                    Log.i(TAG, "Sending Activity...")
+                    if (loggingEnabled) {
+                        Log.d(TAG, "Gateway URL updated to: $gatewayResume")
+                        Log.i(TAG, "Sending Activity...")
+                    }
                     rpc?.let { send(it) }
                     return
                 }
                 10 -> if (!reconnectSession) {
                     val data = map["d"] as Map<*, *>?
                     heartbeatInterval = (data!!["heartbeat_interval"] as Double?)!!.toInt()
-                    Log.d(TAG, "Starting Heartbeat thread with interval: $heartbeatInterval")
+                    if (loggingEnabled) {
+                        Log.d(TAG, "Starting Heartbeat thread with interval: $heartbeatInterval")
+                    }
                     heartbeatThr = Thread(heartbeatRunnable)
                     heartbeatThr!!.start()
                     sendIdentify()
                 } else {
-                    Log.d(TAG, "Sending Resume")
+                    if (loggingEnabled) {
+                        Log.d(TAG, "Sending Resume")
+                    }
                     val data = map["d"] as Map<*, *>?
                     heartbeatInterval = (data!!["heartbeat_interval"] as Double?)!!.toInt()
-                    Log.d(TAG, "Starting Heartbeat thread with interval: $heartbeatInterval")
+                    if (loggingEnabled) {
+                        Log.d(TAG, "Starting Heartbeat thread with interval: $heartbeatInterval")
+                    }
                     heartbeatThr = Thread(heartbeatRunnable)
                     heartbeatThr!!.start()
                     reconnectSession = false
@@ -201,7 +217,9 @@ class KizzyRPC(var token: String) {
                 }
                 1 -> {
                     if (!Thread.interrupted()) {
-                        Log.d(TAG, "Interrupting Heartbeat thread")
+                        if (loggingEnabled) {
+                            Log.d(TAG, "Interrupting Heartbeat thread")
+                        }
                         heartbeatThr!!.interrupt()
                     }
                     send(
@@ -220,11 +238,15 @@ class KizzyRPC(var token: String) {
                 }
                 7 -> {
                     reconnectSession = true
-                    Log.e(TAG, "Closing Session and Reconnecting")
+                    if (loggingEnabled) {
+                        Log.e(TAG, "Closing Session and Reconnecting")
+                    }
                     webSocketClient!!.close(4000)
                 }
                 9 -> if (!heartbeatThr!!.isInterrupted) {
-                    Log.d(TAG, "Reconnect Failed")
+                    if (loggingEnabled) {
+                        Log.d(TAG, "Reconnect Failed")
+                    }
                     heartbeatThr!!.interrupt()
                     heartbeatThr = Thread(heartbeatRunnable)
                     heartbeatThr!!.start()
@@ -234,11 +256,15 @@ class KizzyRPC(var token: String) {
         }
 
         override fun onClose(code: Int, reason: String, remote: Boolean) {
-            Log.d(TAG, "Closed with: code = $code, reason = $reason, remote = $remote")
+            if (loggingEnabled) {
+                Log.d(TAG, "Closed with: code = $code, reason = $reason, remote = $remote")
+            }
             if (code == 4000) {
                 reconnectSession = true
                 heartbeatThr!!.interrupt()
-                Log.e(TAG, "Socket Closed")
+                if (loggingEnabled) {
+                    Log.e(TAG, "Socket Closed")
+                }
                 val newTh = Thread {
                     try {
                         Thread.sleep(200)
@@ -252,7 +278,9 @@ class KizzyRPC(var token: String) {
         }
 
         override fun onError(e: Exception) {
-            Log.e(TAG, "onError() called with: e = $e")
+            if (loggingEnabled) {
+                Log.e(TAG, "onError() called with: e = $e")
+            }
             if (e.message != "Interrupt") {
                 closeRPC()
             }
